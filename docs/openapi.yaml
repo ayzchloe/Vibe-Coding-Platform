@@ -1,0 +1,529 @@
+openapi: 3.1.0
+info:
+  title: Builder Network API
+  version: 1.0.0
+  description: v1 API. All write actions require a logged-in GitHub session.
+servers:
+  - url: /api
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+  schemas:
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+    User:
+      type: object
+      required: [id, username, avatar_url]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        avatar_url: { type: string, format: uri }
+        created_at: { type: string, format: date-time }
+    Project:
+      type: object
+      required: [id, owner, name, created_at]
+      properties:
+        id: { type: string }
+        owner: { $ref: '#/components/schemas/User' }
+        name: { type: string }
+        description: { type: string }
+        demo_url: { type: string, format: uri }
+        repo_url: { type: string, format: uri }
+        key_prompts:
+          type: array
+          items: { type: string }
+        ai_tools:
+          type: array
+          items: { type: string }
+        parent_project:
+          oneOf:
+            - $ref: '#/components/schemas/Project'
+            - type: 'null'
+          description: Fork parent; visible credit to original owner.
+        screenshots:
+          type: array
+          items: { $ref: '#/components/schemas/Screenshot' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ProjectInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        demo_url: { type: string, format: uri }
+        repo_url: { type: string, format: uri }
+        key_prompts:
+          type: array
+          items: { type: string }
+        ai_tools:
+          type: array
+          items: { type: string }
+    Screenshot:
+      type: object
+      required: [id, project_id, image_url]
+      properties:
+        id: { type: string }
+        project_id: { type: string }
+        image_url: { type: string, format: uri }
+        comments:
+          type: array
+          items: { $ref: '#/components/schemas/FeedbackComment' }
+    FeedbackComment:
+      type: object
+      required: [id, screenshot_id, author, x, y, body]
+      properties:
+        id: { type: string }
+        screenshot_id: { type: string }
+        author: { $ref: '#/components/schemas/User' }
+        x: { type: number, minimum: 0, maximum: 1 }
+        y: { type: number, minimum: 0, maximum: 1 }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    FeedbackCommentInput:
+      type: object
+      required: [x, y, body]
+      properties:
+        x: { type: number, minimum: 0, maximum: 1 }
+        y: { type: number, minimum: 0, maximum: 1 }
+        body: { type: string }
+    BoardPost:
+      type: object
+      required: [id, author, title, status]
+      properties:
+        id: { type: string }
+        author: { $ref: '#/components/schemas/User' }
+        title: { type: string }
+        description: { type: string }
+        project_id:
+          type: [string, 'null']
+        status: { type: string, enum: [open, closed] }
+        created_at: { type: string, format: date-time }
+    BoardPostInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        project_id: { type: [string, 'null'] }
+    JoinRequest:
+      type: object
+      required: [id, post_id, requester, status]
+      properties:
+        id: { type: string }
+        post_id: { type: string }
+        requester: { $ref: '#/components/schemas/User' }
+        message: { type: string }
+        status: { type: string, enum: [pending, accepted, rejected] }
+        created_at: { type: string, format: date-time }
+    JoinRequestInput:
+      type: object
+      properties:
+        message: { type: string }
+  responses:
+    Unauthorized:
+      description: Login required
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Not allowed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+paths:
+  /auth/github/login:
+    get:
+      summary: Start GitHub OAuth login
+      responses:
+        '302':
+          description: Redirect to GitHub
+  /auth/github/callback:
+    get:
+      summary: GitHub OAuth callback, sets session cookie
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirect to app
+  /auth/me:
+    get:
+      summary: Current logged-in user
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      summary: Log out
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: Logged out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /users/{username}:
+    get:
+      summary: Public profile with projects
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: '#/components/schemas/User' }
+                  projects:
+                    type: array
+                    items: { $ref: '#/components/schemas/Project' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /projects:
+    get:
+      summary: List projects
+      responses:
+        '200':
+          description: Projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Project' }
+    post:
+      summary: Create project
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProjectInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /projects/{projectId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Get project
+      responses:
+        '200':
+          description: Project
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      summary: Update own project
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProjectInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      summary: Delete own project
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /projects/{projectId}/fork:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Fork project with visible credit to parent
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProjectInput' }
+      responses:
+        '201':
+          description: Forked project
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /projects/{projectId}/screenshots:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Add screenshot to own project
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image_url]
+              properties:
+                image_url: { type: string, format: uri }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Screenshot' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /screenshots/{screenshotId}/comments:
+    parameters:
+      - name: screenshotId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: List pinned feedback comments
+      responses:
+        '200':
+          description: Comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FeedbackComment' }
+    post:
+      summary: Add pinned comment (x, y in 0..1)
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedbackCommentInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeedbackComment' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /comments/{commentId}:
+    parameters:
+      - name: commentId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      summary: Delete own comment or comment on own project
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /board-posts:
+    get:
+      summary: List co-build board posts
+      responses:
+        '200':
+          description: Posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BoardPost' }
+    post:
+      summary: Create board post
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BoardPostInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoardPost' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /board-posts/{postId}:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Get board post
+      responses:
+        '200':
+          description: Post
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoardPost' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      summary: Delete own board post
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /board-posts/{postId}/join-requests:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: List join requests (post owner only)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Join requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/JoinRequest' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      summary: Request to join a co-build post
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JoinRequestInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinRequest' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Cannot request own post
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /join-requests/{requestId}/accept:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Accept join request (post owner only)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Accepted request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinRequest' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /join-requests/{requestId}/reject:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      summary: Reject join request (post owner only)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Rejected request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinRequest' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'

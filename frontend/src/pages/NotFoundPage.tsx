@@ -8,7 +8,7 @@ export default function NotFoundPage() {
       <p className="max-w-prose text-sm leading-relaxed text-fg-muted">
         That page does not exist. Head back to the board or open a builder profile.
       </p>
-      <div className="mt-2 flex items-center gap-4 text-sm">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <Link
           to="/board"
           className="focus-ring rounded-ui text-fg underline decoration-border underline-offset-4 transition-colors hover:decoration-fg"

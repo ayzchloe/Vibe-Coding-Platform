@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <rect width="120" height="120" rx="18" fill="#1a1a1a"/>
+  <rect x="0.5" y="0.5" width="119" height="119" rx="17.5" fill="none" stroke="#333333"/>
+  <text x="60" y="74" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="46" font-weight="500" fill="#a1a1a1">N</text>
+</svg>

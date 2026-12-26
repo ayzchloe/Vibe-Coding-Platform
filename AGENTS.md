@@ -22,3 +22,12 @@
 
 - `docs/spec.md`: product scope and behavior.
 - `docs/openapi.yaml`: OpenAPI 3.1 API contract.
+
+## Design (frontend)
+
+- Minimal developer tool, in the spirit of Cursor and OpenCode, without copying them.
+- Dark neutral background, 1px borders, 6px radius, one soft orange accent.
+- No gradients, glows or heavy shadows.
+- Use the theme tokens in frontend/src/index.css. No hard-coded colours.
+- Inter for text, JetBrains Mono for usernames, tags and prompts.
+- Every page needs loading, empty and error states, and must work on mobile.
